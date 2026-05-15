@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>最简单前后端交互</title>
+  </head>
+  <body>
+    <h1>最简单前后端交互示例</h1>
+    <button id="btn">获取服务器消息</button>
+    <p id="msg">点击上方按钮以获取消息。</p>
+
+    <script>
+      document.getElementById('btn').addEventListener('click', async () => {
+        const res = await fetch('/api/hello');
+        const data = await res.json();
+        document.getElementById('msg').textContent = data.message;
+      });
+    </script>
+  </body>
+</html>
