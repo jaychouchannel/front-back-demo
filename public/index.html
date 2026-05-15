@@ -3,19 +3,311 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>最简单前后端交互</title>
+    <title>最简单前后端交互 - 留言板</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f1e8;
+        --card: #ffffff;
+        --text: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --accent-dark: #1d4ed8;
+        --border: #e5e7eb;
+        --shadow: 0 20px 45px rgba(31, 41, 55, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Arial, Helvetica, sans-serif;
+        color: var(--text);
+        background: radial-gradient(circle at top, #fff7ed 0, var(--bg) 40%, #eef2ff 100%);
+        min-height: 100vh;
+      }
+
+      .page {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 48px 20px 64px;
+      }
+
+      .hero {
+        display: grid;
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+
+      .hero h1 {
+        margin: 0;
+        font-size: clamp(32px, 5vw, 54px);
+        line-height: 1.05;
+      }
+
+      .hero p {
+        margin: 0;
+        max-width: 60ch;
+        color: var(--muted);
+        font-size: 16px;
+      }
+
+      .panel {
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(229, 231, 235, 0.9);
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+        padding: 24px;
+      }
+
+      .composer {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .composer input {
+        flex: 1 1 260px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px 16px;
+        font-size: 16px;
+        outline: none;
+      }
+
+      .composer input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+      }
+
+      .composer button,
+      .secondary-button {
+        border: 0;
+        border-radius: 14px;
+        padding: 14px 18px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .composer button {
+        color: white;
+        background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      }
+
+      .composer button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .status {
+        margin: 14px 0 0;
+        min-height: 24px;
+        color: var(--muted);
+      }
+
+      .status.error {
+        color: #b91c1c;
+      }
+
+      .messages {
+        list-style: none;
+        margin: 20px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 12px;
+      }
+
+      .message {
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: #fff;
+        padding: 16px 18px;
+      }
+
+      .message-time {
+        display: block;
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .section-title {
+        margin: 0 0 12px;
+        font-size: 18px;
+      }
+
+      .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+
+      .secondary-button {
+        color: var(--text);
+        background: #e5e7eb;
+      }
+
+      @media (max-width: 640px) {
+        .page {
+          padding: 24px 14px 40px;
+        }
+
+        .panel {
+          padding: 18px;
+          border-radius: 20px;
+        }
+      }
+    </style>
   </head>
   <body>
-    <h1>最简单前后端交互示例</h1>
-    <button id="btn">获取服务器消息</button>
-    <p id="msg">点击上方按钮以获取消息。</p>
+    <main class="page">
+      <section class="hero">
+        <h1>最简单前后端交互示例，升级成留言板</h1>
+        <p>前端提交留言，后端接收并返回列表。你可以在这个基础上继续加登录、数据库、分页、搜索等功能。</p>
+      </section>
+
+      <section class="panel">
+        <h2 class="section-title">发布留言</h2>
+        <form id="message-form" class="composer">
+          <input id="message-input" type="text" maxlength="120" placeholder="输入一条留言，例如：今天把前后端连起来了" />
+          <button id="submit-btn" type="submit">发布留言</button>
+        </form>
+        <p id="status" class="status">正在加载留言...</p>
+      </section>
+
+      <section class="panel" style="margin-top: 20px;">
+        <div class="toolbar">
+          <h2 class="section-title" style="margin: 0;">留言列表</h2>
+          <button id="refresh-btn" class="secondary-button" type="button">刷新列表</button>
+        </div>
+        <ul id="messages" class="messages"></ul>
+      </section>
+    </main>
 
     <script>
-      document.getElementById('btn').addEventListener('click', async () => {
-        const res = await fetch('/api/hello');
-        const data = await res.json();
-        document.getElementById('msg').textContent = data.message;
+      const form = document.getElementById('message-form');
+      const input = document.getElementById('message-input');
+      const status = document.getElementById('status');
+      const messagesList = document.getElementById('messages');
+      const submitBtn = document.getElementById('submit-btn');
+      const refreshBtn = document.getElementById('refresh-btn');
+
+      function formatTime(isoString) {
+        return new Date(isoString).toLocaleString('zh-CN', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      }
+
+      function setStatus(text, isError = false) {
+        status.textContent = text;
+        status.classList.toggle('error', isError);
+      }
+
+      async function readJsonSafely(response) {
+        const text = await response.text();
+
+        if (!text.trim()) {
+          return null;
+        }
+
+        return JSON.parse(text);
+      }
+
+      function renderMessages(items) {
+        messagesList.innerHTML = '';
+
+        if (!items.length) {
+          messagesList.innerHTML = '<li class="message">暂无留言，先发第一条吧。</li>';
+          return;
+        }
+
+        for (const item of items) {
+          const li = document.createElement('li');
+          li.className = 'message';
+          li.innerHTML = `
+            <div>${item.content}</div>
+            <span class="message-time">${formatTime(item.createdAt)}</span>
+          `;
+          messagesList.appendChild(li);
+        }
+      }
+
+      async function loadMessages() {
+        setStatus('正在加载留言...');
+        refreshBtn.disabled = true;
+
+        try {
+          const response = await fetch('/api/messages');
+          const data = await readJsonSafely(response);
+
+          if (!response.ok) {
+            throw new Error((data && data.message) || '加载失败');
+          }
+
+          if (!data || !Array.isArray(data.messages)) {
+            throw new Error('返回的数据格式不正确');
+          }
+
+          renderMessages(data.messages || []);
+          setStatus(`已加载 ${data.messages.length} 条留言。`);
+        } catch (error) {
+          setStatus('加载失败，请稍后重试。', true);
+        } finally {
+          refreshBtn.disabled = false;
+        }
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const content = input.value.trim();
+
+        if (!content) {
+          setStatus('请输入留言内容。', true);
+          input.focus();
+          return;
+        }
+
+        submitBtn.disabled = true;
+        setStatus('正在发布留言...');
+
+        try {
+          const response = await fetch('/api/messages', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ content }),
+          });
+
+          const data = await readJsonSafely(response);
+
+          if (!response.ok) {
+            throw new Error((data && data.message) || '发布失败');
+          }
+
+          input.value = '';
+          await loadMessages();
+        } catch (error) {
+          setStatus(error.message || '发布失败，请稍后重试。', true);
+        } finally {
+          submitBtn.disabled = false;
+        }
       });
+
+      refreshBtn.addEventListener('click', loadMessages);
+
+      loadMessages();
     </script>
   </body>
 </html>
